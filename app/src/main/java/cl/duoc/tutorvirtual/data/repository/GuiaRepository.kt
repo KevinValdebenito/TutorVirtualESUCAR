@@ -1,8 +1,14 @@
 package cl.duoc.tutorvirtual.data.repository
 
 import cl.duoc.tutorvirtual.data.model.EtapaMetodologica
+import cl.duoc.tutorvirtual.data.model.ReferenciaAcademica
+import cl.duoc.tutorvirtual.data.remote.RetrofitInstance
 
 object GuiaRepository {
+    suspend fun obtenerReferencias(): List<ReferenciaAcademica> {
+        return RetrofitInstance.api.obtenerReferencias().message.items
+    }
+
     // Contenido didáctico local utilizado por el prototipo académico.
     val etapas = listOf(
         EtapaMetodologica(
