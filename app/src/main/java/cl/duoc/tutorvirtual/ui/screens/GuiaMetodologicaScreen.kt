@@ -4,14 +4,22 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.duoc.tutorvirtual.data.repository.GuiaRepository
+import cl.duoc.tutorvirtual.ui.viewmodel.GuiaViewModel
 
 @Composable
 fun GuiaMetodologicaScreen() {
+    val modelo: GuiaViewModel = viewModel()
+    val referencias = modelo.referencias.collectAsState().value
+    val mensaje = modelo.mensaje.collectAsState().value
+
     var etapaSeleccionada by remember { mutableStateOf<Int?>(null) }
     val etapas = GuiaRepository.etapas
     val etapa = etapas.firstOrNull { it.id == etapaSeleccionada }
@@ -21,15 +29,41 @@ fun GuiaMetodologicaScreen() {
         enter = fadeIn(),
         exit = fadeOut()
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Guía metodológica", style = MaterialTheme.typography.headlineSmall)
-            Text("Selecciona una etapa para revisar sus orientaciones.")
-            etapas.forEach { item ->
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                Text("Guía metodológica", style = MaterialTheme.typography.headlineSmall)
+                Text("Selecciona una etapa para revisar sus orientaciones.")
+            }
+
+            items(etapas) { etapaGuia ->
                 OutlinedButton(
-                    onClick = { etapaSeleccionada = item.id },
+                    onClick = { etapaSeleccionada = etapaGuia.id },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("${item.id}. ${item.titulo}")
+                    Text("${etapaGuia.id}. ${etapaGuia.titulo}")
+                }
+            }
+
+            item {
+                Text("Referencias de Crossref", style = MaterialTheme.typography.titleMedium)
+            }
+
+            if (mensaje.isNotEmpty()) {
+                item { Text(mensaje) }
+            }
+
+            items(referencias) { referencia ->
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(
+                            text = referencia.title?.firstOrNull() ?: "Referencia académica",
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            text = "DOI ${referencia.DOI}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                 }
             }
         }
