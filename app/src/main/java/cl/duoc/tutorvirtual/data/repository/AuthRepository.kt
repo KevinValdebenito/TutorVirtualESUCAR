@@ -30,6 +30,7 @@ interface AuthRepository {
     fun actualizarHostServidor(host: String)
     suspend fun iniciarSesion(email: String, password: String): ResultadoOperacion<UsuarioSistema>
     suspend fun registrarUsuario(request: RegisterRequestDto): ResultadoOperacion<UsuarioSistema>
+    suspend fun crearUsuarioAdmin(request: RegisterRequestDto): ResultadoOperacion<UsuarioSistema>
     suspend fun solicitarRecuperacion(email: String, rut: String): ResultadoOperacion<RecoverResponseDto>
     suspend fun restablecerPassword(
         email: String,
@@ -129,6 +130,28 @@ class AuthRepositoryImpl(
                 "Sin conexión con usuarios-service (${obtenerHostServidor()}:8081). " +
                     "Inicia el backend para completar el registro."
             )
+        }
+    }
+
+    override suspend fun crearUsuarioAdmin(
+        request: RegisterRequestDto
+    ): ResultadoOperacion<UsuarioSistema> {
+        return try {
+            require(request.email.isNotBlank() && request.password.length >= 6) {
+                "El correo es obligatorio y la contraseña requiere al menos 6 caracteres."
+            }
+            val creado = api().crearUsuario(request)
+            val usuarioDominio = creado.aDominio()
+            ResultadoOperacion.Exito(
+                usuarioDominio,
+                "Usuario creado con rol ${usuarioDominio.rol.nombreVisible}."
+            )
+        } catch (e: IllegalArgumentException) {
+            ResultadoOperacion.Error(e.message ?: "Datos inválidos al crear usuario.")
+        } catch (e: HttpException) {
+            ResultadoOperacion.Error(extraerMensajeHttp(e, "No autorizado o datos duplicados."), e.code())
+        } catch (_: IOException) {
+            ResultadoOperacion.Error("Sin conexión con usuarios-service (${obtenerHostServidor()}:8081).")
         }
     }
 

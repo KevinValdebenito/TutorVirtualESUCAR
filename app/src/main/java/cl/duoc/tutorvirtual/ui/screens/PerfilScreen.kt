@@ -163,11 +163,11 @@ fun PerfilScreen() {
                         }
                     )
 
-                    // Campo Clave
+                    // Campo Nueva contraseña (opcional)
                     OutlinedTextField(
                         value = estado.clave,
                         onValueChange = modelo::onClaveChange,
-                        label = { Text("Clave de prueba") },
+                        label = { Text("Nueva contraseña (opcional)") },
                         modifier = Modifier.fillMaxWidth(),
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -186,7 +186,7 @@ fun PerfilScreen() {
                             if (mensajeError != null) {
                                 Text(mensajeError, color = MaterialTheme.colorScheme.error)
                             } else {
-                                Text("Solo para validar (mínimo 6 caracteres); no se guarda")
+                                Text("Déjalo vacío para mantener tu contraseña actual (mín. 6 caracteres)")
                             }
                         }
                     )
