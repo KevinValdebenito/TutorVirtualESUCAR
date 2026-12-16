@@ -1,6 +1,15 @@
+import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
+import org.gradle.testing.jacoco.tasks.JacocoCoverageVerification
+import org.gradle.testing.jacoco.tasks.JacocoReport
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    id("jacoco")
+}
+
+jacoco {
+    toolVersion = "0.8.14"
 }
 
 android {
@@ -34,6 +43,15 @@ android {
     buildFeatures {
         compose = true
     }
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+        unitTests.all { test ->
+            test.extensions.configure(JacocoTaskExtension::class.java) {
+                isIncludeNoLocationClasses = true
+                excludes = listOf("jdk.internal.*")
+            }
+        }
+    }
 }
 
 dependencies {
@@ -50,6 +68,8 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     testImplementation(libs.junit)
+    testImplementation("io.mockk:mockk:1.13.17")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
@@ -58,6 +78,77 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     implementation("androidx.navigation:navigation-compose:2.10.2")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
+}
 
+// Cobertura JaCoCo enfocada en toda la lógica de negocio (dominio, modelos POO, DTOs, repositorios, ViewModels y utilidades)
+val jacocoLogicIncludes = listOf(
+    "cl/duoc/tutorvirtual/domain/**",
+    "cl/duoc/tutorvirtual/util/**",
+    "cl/duoc/tutorvirtual/data/model/**",
+    "cl/duoc/tutorvirtual/data/remote/**",
+    "cl/duoc/tutorvirtual/data/repository/**",
+    "cl/duoc/tutorvirtual/ui/viewmodel/**"
+)
 
+val jacocoExcludes = listOf(
+    "**/R.class",
+    "**/R$*.class",
+    "**/BuildConfig.*",
+    "**/Manifest*.*",
+    "**/*Test*.*",
+    "**/ComposableSingletons*",
+    "**/*\$DefaultImpls*"
+)
+
+val debugLogicClasses = files(
+    fileTree(layout.buildDirectory.dir("intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes")) {
+        include(jacocoLogicIncludes)
+        exclude(jacocoExcludes)
+    },
+    fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/debug")) {
+        include(jacocoLogicIncludes)
+        exclude(jacocoExcludes)
+    }
+)
+
+val debugExecutionData = fileTree(layout.buildDirectory) {
+    include(
+        "jacoco/testDebugUnitTest.exec",
+        "outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec"
+    )
+}
+
+tasks.register<JacocoReport>("jacocoTestReport") {
+    dependsOn("testDebugUnitTest")
+    group = "verification"
+    description = "Genera el reporte de cobertura JaCoCo (HTML y XML) para la lógica de negocio."
+
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+    }
+
+    sourceDirectories.setFrom(files("src/main/java"))
+    classDirectories.setFrom(debugLogicClasses)
+    executionData.setFrom(debugExecutionData)
+}
+
+tasks.register<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
+    dependsOn("jacocoTestReport")
+    group = "verification"
+    description = "Exige al menos un 80% de cobertura de líneas sobre la lógica de negocio."
+
+    sourceDirectories.setFrom(files("src/main/java"))
+    classDirectories.setFrom(debugLogicClasses)
+    executionData.setFrom(debugExecutionData)
+
+    violationRules {
+        rule {
+            limit {
+                counter = "LINE"
+                value = "COVEREDRATIO"
+                minimum = "0.80".toBigDecimal()
+            }
+        }
+    }
 }
