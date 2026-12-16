@@ -53,4 +53,17 @@ object BackendRetrofitFactory {
             .build()
             .create(UsuariosApiService::class.java)
     }
+
+    fun crearAcademicoApi(
+        host: String = HOST_EMULADOR,
+        tokenProvider: () -> String? = { null }
+    ): AcademicoApiService {
+        val baseUrl = "http://${normalizarHost(host)}:$PUERTO_ACADEMICO/"
+        return Retrofit.Builder()
+            .baseUrl(baseUrl)
+            .client(crearHttpClient(tokenProvider))
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(AcademicoApiService::class.java)
+    }
 }

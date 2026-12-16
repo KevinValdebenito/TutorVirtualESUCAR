@@ -46,11 +46,11 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     }
 
     override val hitoRepository: HitoRepository by lazy {
-        HitoRepositoryImpl(hitoLocalDataSource)
+        HitoRepositoryImpl(hitoLocalDataSource, sesionLocalDataSource)
     }
 
     override val faqRepository: FaqRepository by lazy {
-        FaqRepositoryImpl(faqLocalDataSource)
+        FaqRepositoryImpl(faqLocalDataSource, sesionLocalDataSource)
     }
 
     override val perfilRepository: PerfilRepository by lazy {
