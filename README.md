@@ -52,7 +52,9 @@ El proyecto completo está dividido en dos repositorios públicos con flujo Git 
 * **Microservicios propios (Spring Boot 4.2 + H2 persistente):**
   * `usuarios-service` (puerto `8081`): autenticación JWT (Nimbus JOSE+JWT HS256), hash `PBKDF2WithHmacSHA256`, recuperación con código hasheado + vencimiento 15 min + limitador atómico de solicitudes, y CRUD de usuarios con RBAC.
   * `academico-service` (puerto `8082`): CRUD de Hitos (fechas estrictas `dd/MM/yyyy`), Avances con propiedad por `autorUsuarioId` extraído del JWT y FAQs, con migrador automático de esquemas legados.
-* **Respaldo offline en SQLite (`tutor_esucar.db`):** los repositorios `HitoRepository` y `FaqRepository` sincronizan en tiempo real con `academico-service` y recurren automáticamente a SQLite local cuando no hay conexión.
+* **Respaldo offline en SQLite (`tutor_esucar.db`) y limitaciones:**
+  * *Lectura:* `HitoRepository` y `FaqRepository` consultan `academico-service` cuando hay conexión y actualizan la caché local SQLite; si no hay red (`IOException`), muestran los datos almacenados localmente.
+  * *Escritura y limitación:* en `HitoRepository`, registrar/eliminar avances y evaluar/actualizar hitos guardan cambios localmente en SQLite como respaldo ante falta de conexión, pero **no existe una cola de sincronización diferida** que reenvíe automáticamente esos cambios al recuperar la red. Por su parte, crear/eliminar hitos y todas las operaciones de escritura sobre FAQs (crear, editar, eliminar) requieren conexión activa con `academico-service`.
 * **API Externa Pública (IE 3.1.3):** consumo de **Crossref API** vía Retrofit (`RetrofitInstance.kt` / `GuiaRepository.kt`) integrado en la pantalla *Guía Metodológica*, completamente independiente de los microservicios propios y SQLite.
 * **Recursos Nativos (3 integrados):**
   1. **Cámara** con `FileProvider` para fotografía de credencial (`FotoPerfil.kt`).
@@ -139,11 +141,12 @@ TutorVirtualESUCAR/app/src/main/java/cl/duoc/tutorvirtual/
 ## 6. Pruebas Unitarias y Cobertura de Código (IE 3.2.1 — Exigencia ≥ 80%)
 
 ### App Android (`TutorVirtualESUCAR`)
-Configuradas con **JUnit 4**, **MockK**, **kotlinx-coroutines-test** y **JaCoCo 0.8.14** con verificación automática obligatoria (`jacocoTestCoverageVerification` con mínimo `0.80` en líneas):
+Configuradas con **JUnit 4**, **MockK**, **kotlinx-coroutines-test** y **JaCoCo 0.8.14** con verificación automática obligatoria (`jacocoTestCoverageVerification` con mínimo `0.80` en líneas).
 
+* **Última ejecución registrada:** `16/12/2026` sobre los commits `216c63f` (PR `#14`) y `f9dba06` (PR `#15`) mediante `.\gradlew.bat testDebugUnitTest jacocoTestReport jacocoTestCoverageVerification compileDebugAndroidTestKotlin`.
 * **Pruebas unitarias JVM:** **48 / 48 aprobadas** (0 fallos).
-* **Pruebas de interfaz Compose UI (`androidTest`):** 5 pruebas en `NavegacionRolesUiTest.kt` que validan la barra inferior y guardas de ruta por rol.
-* **Cobertura medida por JaCoCo sobre toda la lógica de negocio, seguridad de sesión y navegación:**
+* **Pruebas de interfaz Compose UI (`androidTest`):** 5 pruebas en `NavegacionRolesUiTest.kt` que validan la barra inferior y guardas de ruta por rol (compilación verificada con `compileDebugAndroidTestKotlin`; su ejecución requiere emulador o dispositivo Android vía `.\gradlew.bat connectedDebugAndroidTest`).
+* **Cobertura medida por JaCoCo sobre lógica de negocio, seguridad de sesión y navegación:**
   * **Líneas:** **96.8%** (`1652 / 1707`)
   * **Instrucciones:** **90.5%** (`10548 / 11657`)
   * **Ramas:** **80.6%** (`374 / 464`)
@@ -160,6 +163,7 @@ Configuradas con **JUnit 4**, **MockK**, **kotlinx-coroutines-test** y **JaCoCo 
 | `data/remote` (Retrofit Factory y DTOs) | **88.2%** |
 
 ### Backend Spring Boot (`TutorVirtualESUCAR_Backend`)
+* **Última ejecución registrada:** `16/12/2026` sobre `main` (`cfd08dd`) mediante `.\mvnw.cmd clean verify`.
 * `usuarios-service`: **6 / 6 pruebas aprobadas**, **89.1%** cobertura de líneas (`jacoco:check` ≥ 80% OK).
 * `academico-service`: **7 / 7 pruebas aprobadas** (incluye migración sobre H2 persistente legado), **95.9%** cobertura de líneas (`jacoco:check` ≥ 80% OK).
 
@@ -167,9 +171,12 @@ Configuradas con **JUnit 4**, **MockK**, **kotlinx-coroutines-test** y **JaCoCo 
 
 ## 7. APK Firmado y Configuración de Firma (IE 3.3.1)
 
-* **APK Release firmado y verificado en el repositorio:** [`release/TutorVirtualESUCAR-release-signed.apk`](release/TutorVirtualESUCAR-release-signed.apk) (`2.05 MB`, optimizado con R8).
-* **Verificación digital (`apksigner verify --verbose --print-certs`):**
-  * Estado: **Verifies** (`APK Signature Scheme v2: true`, `v3: true`)
+* **APK Release firmado en el repositorio:** [`release/TutorVirtualESUCAR-release-signed.apk`](release/TutorVirtualESUCAR-release-signed.apk) (`2.05 MB`, compilado con `assembleRelease` y optimizado con R8 en el commit `f9dba06`, `16/12/2026`).
+* **Verificación ejecutada localmente con Android SDK `build-tools 36.1.0`:**
+  ```powershell
+  apksigner verify --verbose --print-certs release/TutorVirtualESUCAR-release-signed.apk
+  ```
+  * Resultado registrado: **Verifies** (`APK Signature Scheme v2: true`, `v3: true`)
   * Certificado: `CN=Tutor Virtual ESUCAR, OU=DSY1105, O=Duoc UC, L=Santiago, ST=RM, C=CL` (`RSA 2048-bit`)
   * Huella SHA-256: `2f7804c02e83be5e0ef70d3651d0b3ad39475e4f5e605296d9bb5a6005da475f`
 * **Ubicación del archivo `.jks` y política de seguridad:**
