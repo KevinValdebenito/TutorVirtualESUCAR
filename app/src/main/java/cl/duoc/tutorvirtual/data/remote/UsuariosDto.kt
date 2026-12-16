@@ -79,6 +79,7 @@ data class UsuarioDto(
 
 data class AuthResponseDto(
     val mensaje: String = "",
+    val token: String = "",
     val usuario: UsuarioDto = UsuarioDto(),
     val permisos: List<String> = emptyList()
 )
@@ -86,7 +87,8 @@ data class AuthResponseDto(
 data class RecoverResponseDto(
     val mensaje: String = "",
     val email: String = "",
-    val codigoTemporal: String = ""
+    val codigoTemporal: String? = null,
+    val expiraEn: String? = null
 )
 
 data class ResetPasswordResponseDto(

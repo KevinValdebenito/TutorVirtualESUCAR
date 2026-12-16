@@ -7,21 +7,14 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Centraliza la construcción de clientes Retrofit hacia los microservicios propios
- * (`usuarios-service` en 8081 y `academico-service` en 8082), separados de la API externa Crossref.
+ * (`usuarios-service` en 8081 y `academico-service` en 8082), inyectando el JWT Bearer
+ * automáticamente cuando el usuario ha iniciado sesión.
  */
 object BackendRetrofitFactory {
 
     const val HOST_EMULADOR = "10.0.2.2"
     const val PUERTO_USUARIOS = 8081
     const val PUERTO_ACADEMICO = 8082
-
-    private val httpClient: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(5, TimeUnit.SECONDS)
-            .readTimeout(8, TimeUnit.SECONDS)
-            .writeTimeout(8, TimeUnit.SECONDS)
-            .build()
-    }
 
     fun normalizarHost(host: String): String {
         val limpio = host.trim()
@@ -32,11 +25,30 @@ object BackendRetrofitFactory {
         return limpio.ifBlank { HOST_EMULADOR }
     }
 
-    fun crearUsuariosApi(host: String = HOST_EMULADOR): UsuariosApiService {
+    private fun crearHttpClient(tokenProvider: () -> String?): OkHttpClient {
+        return OkHttpClient.Builder()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(8, TimeUnit.SECONDS)
+            .writeTimeout(8, TimeUnit.SECONDS)
+            .addInterceptor { chain ->
+                val token = tokenProvider()
+                val reqBuilder = chain.request().newBuilder()
+                if (!token.isNullOrBlank()) {
+                    reqBuilder.addHeader("Authorization", "Bearer $token")
+                }
+                chain.proceed(reqBuilder.build())
+            }
+            .build()
+    }
+
+    fun crearUsuariosApi(
+        host: String = HOST_EMULADOR,
+        tokenProvider: () -> String? = { null }
+    ): UsuariosApiService {
         val baseUrl = "http://${normalizarHost(host)}:$PUERTO_USUARIOS/"
         return Retrofit.Builder()
             .baseUrl(baseUrl)
-            .client(httpClient)
+            .client(crearHttpClient(tokenProvider))
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(UsuariosApiService::class.java)

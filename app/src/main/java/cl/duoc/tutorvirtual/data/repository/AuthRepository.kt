@@ -48,8 +48,8 @@ interface AuthRepository {
 class AuthRepositoryImpl(
     private val sesionDataSource: SesionDataSource,
     private val perfilRepository: PerfilRepository,
-    private val apiProvider: (String) -> UsuariosApiService = { host ->
-        BackendRetrofitFactory.crearUsuariosApi(host)
+    private val apiProvider: (String, () -> String?) -> UsuariosApiService = { host, tokenProvider ->
+        BackendRetrofitFactory.crearUsuariosApi(host, tokenProvider)
     }
 ) : AuthRepository {
 
@@ -57,7 +57,8 @@ class AuthRepositoryImpl(
     private val _usuarioActualFlow = MutableStateFlow(sesionDataSource.obtenerSesion()?.aDominio())
     override val usuarioActualFlow: StateFlow<UsuarioSistema?> = _usuarioActualFlow.asStateFlow()
 
-    private fun api(): UsuariosApiService = apiProvider(sesionDataSource.obtenerHostServidor())
+    private fun api(): UsuariosApiService =
+        apiProvider(sesionDataSource.obtenerHostServidor(), sesionDataSource::obtenerToken)
 
     override fun obtenerHostServidor(): String = sesionDataSource.obtenerHostServidor()
 
@@ -75,7 +76,7 @@ class AuthRepositoryImpl(
             }
             val respuesta = api().login(LoginRequestDto(email.trim(), password))
             val usuarioDominio = respuesta.usuario.aDominio()
-            sesionDataSource.guardarSesion(respuesta.usuario)
+            sesionDataSource.guardarSesion(respuesta.usuario, respuesta.token)
             perfilRepository.guardarPerfil(usuarioDominio.aPerfilEstudiante())
             _usuarioActualFlow.value = usuarioDominio
             ResultadoOperacion.Exito(usuarioDominio, respuesta.mensaje)
@@ -192,7 +193,7 @@ class AuthRepositoryImpl(
             val actualizado = api().actualizarUsuario(id, request)
             val dominio = actualizado.aDominio()
             if (_usuarioActualFlow.value?.id == id) {
-                sesionDataSource.guardarSesion(actualizado)
+                sesionDataSource.guardarSesion(actualizado, sesionDataSource.obtenerToken().orEmpty())
                 perfilRepository.guardarPerfil(dominio.aPerfilEstudiante())
                 _usuarioActualFlow.value = dominio
             }

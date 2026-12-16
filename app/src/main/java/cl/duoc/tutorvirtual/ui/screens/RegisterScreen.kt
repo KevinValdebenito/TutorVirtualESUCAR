@@ -130,30 +130,28 @@ fun RegisterScreen(
 
             AnimatedVisibility(visible = !estado.registroExitoso) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "Selecciona tu rol institucional",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        RolUsuario.entries.forEach { rol ->
-                            FilterChip(
-                                selected = estado.rol == rol,
-                                onClick = { authViewModel.onRegisterRolChange(rol) },
-                                label = { Text(rol.nombreVisible) }
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Rol asignado: ${RolUsuario.ESTUDIANTE.nombreVisible}",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            Text(
+                                text = "Por seguridad institucional (mínimo privilegio), el autoregistro crea cuentas de Estudiante. Los roles de Profesor Guía, Coordinador y Administrador son gestionados por un Administrador.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
                         }
                     }
-
-                    Text(
-                        text = estado.rol.descripcion,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
 
                     OutlinedTextField(
                         value = estado.nombre,
