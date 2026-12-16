@@ -59,6 +59,11 @@ class AuthRepositoryImpl(
 
     private fun cargarSesionSegura(): UsuarioSistema? {
         val dto = sesionDataSource.obtenerSesion() ?: return null
+        val token = sesionDataSource.obtenerToken()
+        if (token.isNullOrBlank()) {
+            sesionDataSource.limpiarSesion()
+            return null
+        }
         return try {
             dto.aDominio()
         } catch (_: IllegalArgumentException) {
@@ -188,6 +193,8 @@ class AuthRepositoryImpl(
         return try {
             val lista = api().listarUsuarios(rol?.name).map { it.aDominio() }
             ResultadoOperacion.Exito(lista)
+        } catch (e: IllegalArgumentException) {
+            ResultadoOperacion.Error(e.message ?: "Se recibió un rol de usuario inválido desde el servidor.")
         } catch (e: HttpException) {
             ResultadoOperacion.Error(extraerMensajeHttp(e, "Error al consultar usuarios."), e.code())
         } catch (_: IOException) {
@@ -208,6 +215,8 @@ class AuthRepositoryImpl(
                 _usuarioActualFlow.value = dominio
             }
             ResultadoOperacion.Exito(dominio, "Usuario actualizado correctamente.")
+        } catch (e: IllegalArgumentException) {
+            ResultadoOperacion.Error(e.message ?: "Respuesta con rol inválido desde el servidor.")
         } catch (e: HttpException) {
             ResultadoOperacion.Error(extraerMensajeHttp(e, "No se pudo actualizar el usuario."), e.code())
         } catch (_: IOException) {
