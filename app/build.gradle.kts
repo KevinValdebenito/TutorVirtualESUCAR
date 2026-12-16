@@ -1,3 +1,4 @@
+import java.util.Properties
 import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
 import org.gradle.testing.jacoco.tasks.JacocoCoverageVerification
 import org.gradle.testing.jacoco.tasks.JacocoReport
@@ -11,6 +12,29 @@ plugins {
 jacoco {
     toolVersion = "0.8.14"
 }
+
+val keystoreProperties = Properties().apply {
+    val propsFile = rootProject.file("keystore.properties")
+    if (propsFile.exists()) {
+        propsFile.inputStream().use { load(it) }
+    }
+}
+
+fun signingProp(propKey: String, envKey: String): String? =
+    keystoreProperties.getProperty(propKey)?.takeIf { it.isNotBlank() }
+        ?: System.getenv(envKey)?.takeIf { it.isNotBlank() }
+
+val releaseStoreFilePath = signingProp("storeFile", "RELEASE_STORE_FILE")
+val releaseStorePassword = signingProp("storePassword", "RELEASE_STORE_PASSWORD")
+val releaseKeyAlias = signingProp("keyAlias", "RELEASE_KEY_ALIAS")
+val releaseKeyPassword = signingProp("keyPassword", "RELEASE_KEY_PASSWORD")
+val releaseStoreFile = releaseStoreFilePath?.let { file(it) }
+val releaseSigningConfigured = listOf(
+    releaseStoreFilePath,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword
+).all { !it.isNullOrBlank() } && (releaseStoreFile?.exists() == true)
 
 android {
     namespace = "cl.duoc.tutorvirtual"
@@ -28,8 +52,25 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        create("release") {
+            if (releaseSigningConfigured) {
+                storeFile = releaseStoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (releaseSigningConfigured) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
@@ -155,4 +196,46 @@ tasks.register<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
             }
         }
     }
+}
+
+val verifyReleaseSigningConfig = tasks.register("verifyReleaseSigningConfig") {
+    group = "verification"
+    description = "Detiene el build de release si faltan el keystore local, el alias o las contraseñas."
+
+    val hasStorePath = !releaseStoreFilePath.isNullOrBlank()
+    val hasStorePass = !releaseStorePassword.isNullOrBlank()
+    val hasKeyAlias = !releaseKeyAlias.isNullOrBlank()
+    val hasKeyPass = !releaseKeyPassword.isNullOrBlank()
+    val storePathResolved = releaseStoreFile?.absolutePath ?: "(no definido)"
+    val storeExists = releaseStoreFile?.exists() == true
+
+    doLast {
+        val faltantes = mutableListOf<String>()
+        if (!hasStorePath) faltantes += "storeFile (o RELEASE_STORE_FILE)"
+        if (!hasStorePass) faltantes += "storePassword (o RELEASE_STORE_PASSWORD)"
+        if (!hasKeyAlias) faltantes += "keyAlias (o RELEASE_KEY_ALIAS)"
+        if (!hasKeyPass) faltantes += "keyPassword (o RELEASE_KEY_PASSWORD)"
+        if (hasStorePath && !storeExists) {
+            faltantes += "archivo keystore inexistente en '$storePathResolved'"
+        }
+        if (faltantes.isNotEmpty()) {
+            throw GradleException(
+                "No se puede generar un APK/AAB de release sin firma válida. " +
+                    "Faltan: ${faltantes.joinToString(", ")}. " +
+                    "Crea keystore.properties a partir de keystore.properties.example " +
+                    "(o define las variables de entorno RELEASE_*) apuntando a tu .jks local."
+            )
+        }
+    }
+}
+
+tasks.matching {
+    it.name in setOf(
+        "assembleRelease",
+        "packageRelease",
+        "bundleRelease",
+        "validateSigningRelease"
+    )
+}.configureEach {
+    dependsOn(verifyReleaseSigningConfig)
 }
