@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import cl.duoc.tutorvirtual.TutorApplication
 import cl.duoc.tutorvirtual.data.model.Avance
 import cl.duoc.tutorvirtual.data.model.EstadoHito
+import cl.duoc.tutorvirtual.data.repository.ResultadoOperacion
 import cl.duoc.tutorvirtual.notificaciones.RecordatoriosHitos
 import cl.duoc.tutorvirtual.util.FechasHito
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,20 +33,80 @@ class HitoViewModel(application: Application) : AndroidViewModel(application) {
 
     val hitos = repositorio.hitosFlow
     val avances = repositorio.avancesFlow
+    val estadoSincronizacion = repositorio.estadoSincronizacionFlow
 
     private val _cargando = MutableStateFlow(true)
     val cargando: StateFlow<Boolean> = _cargando.asStateFlow()
+
+    private val _mensajeOperacion = MutableStateFlow<String?>(null)
+    val mensajeOperacion: StateFlow<String?> = _mensajeOperacion.asStateFlow()
 
     private val _formularioAvance = MutableStateFlow(FormularioAvanceUiState())
     val formularioAvance: StateFlow<FormularioAvanceUiState> =
         _formularioAvance.asStateFlow()
 
     init {
+        recargar()
+    }
+
+    fun recargar() {
         viewModelScope.launch {
+            _cargando.value = true
             try {
                 repositorio.recargarDatos()
             } finally {
                 _cargando.value = false
+            }
+        }
+    }
+
+    fun limpiarMensaje() {
+        _mensajeOperacion.value = null
+    }
+
+    fun crearHito(titulo: String, descripcion: String, fechaLimite: String) {
+        if (titulo.isBlank() || descripcion.isBlank() || FechasHito.leer(fechaLimite.trim()) == null) {
+            _mensajeOperacion.value = "Completa título, descripción y fecha válida (dd/MM/yyyy)."
+            return
+        }
+        viewModelScope.launch {
+            when (val res = repositorio.crearHito(titulo, descripcion, fechaLimite)) {
+                is ResultadoOperacion.Exito -> {
+                    _mensajeOperacion.value = res.mensaje
+                    RecordatoriosHitos.programar(getApplication<Application>(), res.datos)
+                }
+                is ResultadoOperacion.Error -> _mensajeOperacion.value = res.mensaje
+            }
+        }
+    }
+
+    fun evaluarHito(
+        id: Long,
+        estado: EstadoHito,
+        porcentaje: Int,
+        comentariosDocente: String
+    ) {
+        viewModelScope.launch {
+            when (val res = repositorio.evaluarOActualizarHito(
+                id = id,
+                nuevoEstado = estado,
+                nuevoPorcentaje = porcentaje,
+                comentariosDocente = comentariosDocente
+            )) {
+                is ResultadoOperacion.Exito -> {
+                    _mensajeOperacion.value = res.mensaje
+                    RecordatoriosHitos.programar(getApplication<Application>(), res.datos)
+                }
+                is ResultadoOperacion.Error -> _mensajeOperacion.value = res.mensaje
+            }
+        }
+    }
+
+    fun eliminarHito(id: Long) {
+        viewModelScope.launch {
+            when (val res = repositorio.eliminarHito(id)) {
+                is ResultadoOperacion.Exito -> _mensajeOperacion.value = res.mensaje
+                is ResultadoOperacion.Error -> _mensajeOperacion.value = res.mensaje
             }
         }
     }
@@ -56,29 +117,36 @@ class HitoViewModel(application: Application) : AndroidViewModel(application) {
         porcentaje: Int
     ) {
         viewModelScope.launch {
-            val actualizado = repositorio.actualizarEstadoHito(
-                id,
-                estado,
-                porcentaje
-            )
-            if (actualizado) {
-                repositorio.obtenerHitoPorId(id)?.let {
-                    RecordatoriosHitos.programar(getApplication<Application>(), it)
+            when (val res = repositorio.evaluarOActualizarHito(id, estado, porcentaje)) {
+                is ResultadoOperacion.Exito -> {
+                    _mensajeOperacion.value = res.mensaje
+                    RecordatoriosHitos.programar(getApplication<Application>(), res.datos)
                 }
+                is ResultadoOperacion.Error -> _mensajeOperacion.value = res.mensaje
             }
         }
     }
 
     fun actualizarFechaLimite(id: Long, fecha: String) {
         val fechaElegida = FechasHito.leer(fecha)
-        if (fechaElegida == null || fechaElegida.isBefore(LocalDate.now())) return
+        if (fechaElegida == null) {
+            _mensajeOperacion.value = "Fecha inválida. Usa formato dd/MM/yyyy."
+            return
+        }
 
         viewModelScope.launch {
-            val actualizado = repositorio.actualizarFechaLimite(id, fecha)
-            if (actualizado) {
-                repositorio.obtenerHitoPorId(id)?.let {
-                    RecordatoriosHitos.programar(getApplication<Application>(), it)
+            val actual = repositorio.obtenerHitoPorId(id) ?: return@launch
+            when (val res = repositorio.evaluarOActualizarHito(
+                id = id,
+                nuevoEstado = actual.estado,
+                nuevoPorcentaje = actual.porcentajeAvance,
+                nuevaFechaLimite = fecha
+            )) {
+                is ResultadoOperacion.Exito -> {
+                    _mensajeOperacion.value = res.mensaje
+                    RecordatoriosHitos.programar(getApplication<Application>(), res.datos)
                 }
+                is ResultadoOperacion.Error -> _mensajeOperacion.value = res.mensaje
             }
         }
     }
@@ -130,18 +198,24 @@ class HitoViewModel(application: Application) : AndroidViewModel(application) {
         )
 
         viewModelScope.launch {
-            val resultado = repositorio.registrarAvance(avance)
-            _formularioAvance.value = if (resultado > 0) {
-                FormularioAvanceUiState()
-            } else {
-                formulario.copy(errorGeneral = "No se pudo guardar el avance")
+            when (val res = repositorio.registrarAvanceRemoto(avance)) {
+                is ResultadoOperacion.Exito -> {
+                    _formularioAvance.value = FormularioAvanceUiState()
+                    _mensajeOperacion.value = res.mensaje
+                }
+                is ResultadoOperacion.Error -> {
+                    _formularioAvance.value = formulario.copy(errorGeneral = res.mensaje)
+                }
             }
         }
     }
 
     fun eliminarAvance(id: Long) {
         viewModelScope.launch {
-            repositorio.eliminarAvance(id)
+            when (val res = repositorio.eliminarAvanceRemoto(id)) {
+                is ResultadoOperacion.Exito -> _mensajeOperacion.value = res.mensaje
+                is ResultadoOperacion.Error -> _mensajeOperacion.value = res.mensaje
+            }
         }
     }
 }
