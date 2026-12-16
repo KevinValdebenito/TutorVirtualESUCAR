@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Solo en compilación debug: permite pruebas HTTP contra IP LAN del PC en laboratorio. -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

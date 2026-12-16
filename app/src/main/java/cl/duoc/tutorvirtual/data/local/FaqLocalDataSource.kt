@@ -1,5 +1,6 @@
 package cl.duoc.tutorvirtual.data.local
 
+import android.content.ContentValues
 import android.database.Cursor
 import cl.duoc.tutorvirtual.data.model.PreguntaFrecuente
 
@@ -61,5 +62,25 @@ class FaqLocalDataSource(private val dbHelper: TutorDbHelper) {
             }
         }
         return lista
+    }
+
+    fun reemplazarFaqs(faqs: List<PreguntaFrecuente>) {
+        val db = dbHelper.writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete(TutorDbHelper.TABLE_FAQS, null, null)
+            faqs.forEach { f ->
+                val cv = ContentValues().apply {
+                    put(TutorDbHelper.COL_FAQ_ID, f.id)
+                    put(TutorDbHelper.COL_FAQ_CATEGORIA, f.categoria)
+                    put(TutorDbHelper.COL_FAQ_PREGUNTA, f.pregunta)
+                    put(TutorDbHelper.COL_FAQ_RESPUESTA, f.respuesta)
+                }
+                db.insert(TutorDbHelper.TABLE_FAQS, null, cv)
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 }

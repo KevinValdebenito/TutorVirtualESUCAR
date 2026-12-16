@@ -2,12 +2,14 @@ package cl.duoc.tutorvirtual.ui.viewmodel
 
 import android.app.Application
 import android.content.Context
-import android.util.Patterns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import cl.duoc.tutorvirtual.TutorApplication
 import cl.duoc.tutorvirtual.data.model.PerfilErrores
 import cl.duoc.tutorvirtual.data.model.PerfilUiState
+import cl.duoc.tutorvirtual.data.remote.UpdateUsuarioRequestDto
+import cl.duoc.tutorvirtual.data.repository.ResultadoOperacion
+import cl.duoc.tutorvirtual.domain.AuthValidator
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,8 +18,9 @@ import kotlinx.coroutines.launch
 
 class PerfilViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val repositorio =
-        (application as TutorApplication).container.perfilRepository
+    private val container = (application as TutorApplication).container
+    private val repositorio = container.perfilRepository
+    private val authRepository = container.authRepository
 
     private val preferencias = application.getSharedPreferences(
         "datos_perfil",
@@ -30,8 +33,10 @@ class PerfilViewModel(application: Application) : AndroidViewModel(application) 
     init {
         viewModelScope.launch {
             try {
-                val perfil = repositorio.obtenerPerfil()
-                val dir = preferencias.getString("direccion", "") ?: ""
+                val usuarioActivo = authRepository.usuarioActualFlow.value
+                val perfil = usuarioActivo?.aPerfilEstudiante() ?: repositorio.obtenerPerfil()
+                val dir = usuarioActivo?.direccion?.takeIf { it.isNotBlank() }
+                    ?: (preferencias.getString("direccion", "") ?: "")
                 _estado.update {
                     it.copy(
                         nombre = perfil.nombre,
@@ -43,7 +48,7 @@ class PerfilViewModel(application: Application) : AndroidViewModel(application) 
                         profesorGuia = perfil.profesorGuia
                     )
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 _estado.update { it.copy(errorMensaje = "No se pudo cargar el perfil") }
             }
         }
@@ -91,14 +96,10 @@ class PerfilViewModel(application: Application) : AndroidViewModel(application) 
 
     fun validarFormulario(): Boolean {
         val actual = _estado.value
-        val errNombre = if (actual.nombre.isBlank()) "El nombre es obligatorio" else null
-        val errCorreo = if (actual.correo.isBlank()) {
-            "El correo es obligatorio"
-        } else if (!Patterns.EMAIL_ADDRESS.matcher(actual.correo.trim()).matches()) {
-            "Ingresa un correo electrónico válido"
-        } else null
+        val errNombre = AuthValidator.validarNombre(actual.nombre)
+        val errCorreo = AuthValidator.validarEmail(actual.correo)
         val errDireccion = if (actual.direccion.isBlank()) "La dirección es obligatoria" else null
-        val errClave = if (actual.clave.length < 6) "Mínimo 6 caracteres" else null
+        val errClave = if (actual.clave.isNotBlank()) AuthValidator.validarPassword(actual.clave) else null
 
         val nuevosErrores = PerfilErrores(
             nombre = errNombre,
@@ -118,22 +119,41 @@ class PerfilViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             try {
                 val actual = _estado.value
+                val usuarioActivo = authRepository.usuarioActualFlow.value
+
+                if (usuarioActivo != null) {
+                    val resRemoto = authRepository.actualizarUsuario(
+                        id = usuarioActivo.id,
+                        request = UpdateUsuarioRequestDto(
+                            nombre = actual.nombre.trim(),
+                            email = actual.correo.trim(),
+                            direccion = actual.direccion.trim(),
+                            nuevaPassword = actual.clave.takeIf { it.isNotBlank() }
+                        )
+                    )
+                    if (resRemoto is ResultadoOperacion.Error) {
+                        if (resRemoto.codigoHttp != null || actual.clave.isNotBlank()) {
+                            _estado.update { it.copy(errorMensaje = resRemoto.mensaje) }
+                            return@launch
+                        }
+                    }
+                }
+
                 val perfilActual = repositorio.obtenerPerfil()
                 val nuevoPerfil = perfilActual.copy(
                     nombre = actual.nombre.trim(),
                     email = actual.correo.trim()
                 )
-
                 val resultado = repositorio.guardarPerfil(nuevoPerfil)
 
                 if (resultado) {
-                    val direccionLimpia = actual.direccion.trim()
                     preferencias.edit()
-                        .putString("direccion", direccionLimpia)
+                        .putString("direccion", actual.direccion.trim())
                         .apply()
 
                     _estado.update {
                         it.copy(
+                            clave = "",
                             guardadoExitoso = true,
                             errorMensaje = ""
                         )
@@ -141,7 +161,7 @@ class PerfilViewModel(application: Application) : AndroidViewModel(application) 
                 } else {
                     _estado.update { it.copy(errorMensaje = "No se pudo guardar el perfil") }
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 _estado.update { it.copy(errorMensaje = "Ocurrió un error al guardar") }
             }
         }

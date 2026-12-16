@@ -168,4 +168,85 @@ class HitoLocalDataSource(private val dbHelper: TutorDbHelper) {
         )
         return filas > 0
     }
+
+    fun reemplazarHitosYAvances(hitos: List<Hito>, avances: List<Avance>) {
+        val db = dbHelper.writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete(TutorDbHelper.TABLE_AVANCES, null, null)
+            db.delete(TutorDbHelper.TABLE_HITOS, null, null)
+
+            hitos.forEach { h ->
+                val cv = ContentValues().apply {
+                    put(TutorDbHelper.COL_HITO_ID, h.id)
+                    put(TutorDbHelper.COL_HITO_TITULO, h.titulo)
+                    put(TutorDbHelper.COL_HITO_DESCRIPCION, h.descripcion)
+                    put(TutorDbHelper.COL_HITO_FORMATO, h.formatoRequerido)
+                    put(TutorDbHelper.COL_HITO_FECHA_LIMITE, h.fechaLimite)
+                    put(TutorDbHelper.COL_HITO_ESTADO, h.estado.name)
+                    put(TutorDbHelper.COL_HITO_PORCENTAJE, h.porcentajeAvance)
+                    put(TutorDbHelper.COL_HITO_COMENTARIOS, h.comentariosDocente)
+                    put(TutorDbHelper.COL_HITO_CRITERIOS, h.criteriosEvaluacion)
+                }
+                db.insert(TutorDbHelper.TABLE_HITOS, null, cv)
+            }
+
+            avances.forEach { a ->
+                val cv = ContentValues().apply {
+                    put(TutorDbHelper.COL_AVANCE_ID, a.id)
+                    put(TutorDbHelper.COL_AVANCE_HITO_ID, a.hitoId)
+                    put(TutorDbHelper.COL_AVANCE_TITULO, a.titulo)
+                    put(TutorDbHelper.COL_AVANCE_DESCRIPCION, a.descripcion)
+                    put(TutorDbHelper.COL_AVANCE_FECHA, a.fecha)
+                    put(TutorDbHelper.COL_AVANCE_HORAS, a.horasDedicadas)
+                    put(TutorDbHelper.COL_AVANCE_ADJUNTO, a.rutaAdjunto)
+                }
+                db.insert(TutorDbHelper.TABLE_AVANCES, null, cv)
+            }
+
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun actualizarHitoCompleto(hito: Hito): Boolean {
+        val cv = ContentValues().apply {
+            put(TutorDbHelper.COL_HITO_TITULO, hito.titulo)
+            put(TutorDbHelper.COL_HITO_DESCRIPCION, hito.descripcion)
+            put(TutorDbHelper.COL_HITO_FORMATO, hito.formatoRequerido)
+            put(TutorDbHelper.COL_HITO_FECHA_LIMITE, hito.fechaLimite)
+            put(TutorDbHelper.COL_HITO_ESTADO, hito.estado.name)
+            put(TutorDbHelper.COL_HITO_PORCENTAJE, hito.porcentajeAvance)
+            put(TutorDbHelper.COL_HITO_COMENTARIOS, hito.comentariosDocente)
+            put(TutorDbHelper.COL_HITO_CRITERIOS, hito.criteriosEvaluacion)
+        }
+        return dbHelper.writableDatabase.update(
+            TutorDbHelper.TABLE_HITOS,
+            cv,
+            "${TutorDbHelper.COL_HITO_ID} = ?",
+            arrayOf(hito.id.toString())
+        ) > 0
+    }
+
+    fun insertarHito(hito: Hito): Long {
+        val cv = ContentValues().apply {
+            if (hito.id > 0) put(TutorDbHelper.COL_HITO_ID, hito.id)
+            put(TutorDbHelper.COL_HITO_TITULO, hito.titulo)
+            put(TutorDbHelper.COL_HITO_DESCRIPCION, hito.descripcion)
+            put(TutorDbHelper.COL_HITO_FORMATO, hito.formatoRequerido)
+            put(TutorDbHelper.COL_HITO_FECHA_LIMITE, hito.fechaLimite)
+            put(TutorDbHelper.COL_HITO_ESTADO, hito.estado.name)
+            put(TutorDbHelper.COL_HITO_PORCENTAJE, hito.porcentajeAvance)
+            put(TutorDbHelper.COL_HITO_COMENTARIOS, hito.comentariosDocente)
+            put(TutorDbHelper.COL_HITO_CRITERIOS, hito.criteriosEvaluacion)
+        }
+        return dbHelper.writableDatabase.insert(TutorDbHelper.TABLE_HITOS, null, cv)
+    }
+
+    fun eliminarHito(id: Long): Boolean {
+        val db = dbHelper.writableDatabase
+        db.delete(TutorDbHelper.TABLE_AVANCES, "${TutorDbHelper.COL_AVANCE_HITO_ID} = ?", arrayOf(id.toString()))
+        return db.delete(TutorDbHelper.TABLE_HITOS, "${TutorDbHelper.COL_HITO_ID} = ?", arrayOf(id.toString())) > 0
+    }
 }
