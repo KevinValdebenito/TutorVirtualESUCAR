@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Person
@@ -157,7 +158,7 @@ fun PantallaInicio(
                             AssistChip(onClick = { onNavigate("faq") }, label = { Text("Gestionar FAQs") })
                         }
                         if (usuario.puedeGestionarUsuarios()) {
-                            AssistChip(onClick = { onNavigate("perfil") }, label = { Text("Gestionar usuarios") })
+                            AssistChip(onClick = { onNavigate("usuarios") }, label = { Text("Gestionar usuarios") })
                         }
                     }
                 }
@@ -176,20 +177,26 @@ fun PantallaInicio(
             )
         }
 
-        item {
-            AccesoCard(
-                icono = Icons.AutoMirrored.Filled.List,
-                titulo = "Guía metodológica",
-                descripcion = "Revisa las etapas y referencias académicas Crossref para tu tesis.",
-                onClick = { onNavigate("guia") }
-            )
+        if ("guia" in usuario.obtenerRutasPermitidas()) {
+            item {
+                AccesoCard(
+                    icono = Icons.AutoMirrored.Filled.List,
+                    titulo = "Guía metodológica",
+                    descripcion = "Revisa las etapas y referencias académicas Crossref para tu tesis.",
+                    onClick = { onNavigate("guia") }
+                )
+            }
         }
 
         item {
             AccesoCard(
                 icono = Icons.Default.Info,
-                titulo = "Preguntas frecuentes",
-                descripcion = "Resuelve dudas de metodología, APA 7, formato y defensa ESUCAR.",
+                titulo = if (usuario.puedeGestionarFaqs()) "Gestionar FAQs" else "Preguntas frecuentes",
+                descripcion = if (usuario.puedeGestionarFaqs()) {
+                    "Consulta, crea, edita o elimina preguntas frecuentes en academico-service."
+                } else {
+                    "Resuelve dudas de metodología, APA 7, formato y defensa ESUCAR."
+                },
                 onClick = { onNavigate("faq") }
             )
         }
@@ -197,10 +204,25 @@ fun PantallaInicio(
         item {
             AccesoCard(
                 icono = Icons.Default.CheckCircle,
-                titulo = "Mis avances y hitos",
-                descripcion = "Seguimiento del Calendario Académico 2026, hitos y recordatorios.",
+                titulo = if (usuario.puedeAdministrarHitos() || usuario.puedeEvaluarHitos()) {
+                    "Gestión y evaluación de hitos"
+                } else {
+                    "Mis avances y hitos"
+                },
+                descripcion = "Seguimiento conectado a academico-service (Calendario 2026) y recordatorios.",
                 onClick = { onNavigate("avances") }
             )
+        }
+
+        if (usuario.puedeGestionarUsuarios()) {
+            item {
+                AccesoCard(
+                    icono = Icons.Default.AdminPanelSettings,
+                    titulo = "Gestión de usuarios y roles",
+                    descripcion = "Administra cuentas institucionales y asigna los 4 roles en usuarios-service.",
+                    onClick = { onNavigate("usuarios") }
+                )
+            }
         }
 
         item {

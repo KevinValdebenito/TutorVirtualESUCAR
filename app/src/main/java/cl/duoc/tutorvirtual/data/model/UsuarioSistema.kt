@@ -68,6 +68,9 @@ abstract class UsuarioSistema(
     /** Polimorfismo: acciones prioritarias disponibles en el panel de inicio. */
     abstract fun obtenerAccionesPrincipales(): List<String>
 
+    /** Polimorfismo: rutas de navegación permitidas en la barra inferior según el rol. */
+    abstract fun obtenerRutasPermitidas(): List<String>
+
     open fun puedeRegistrarAvances(): Boolean = false
     open fun puedeEvaluarHitos(): Boolean = false
     open fun puedeAdministrarHitos(): Boolean = false
@@ -120,6 +123,9 @@ class EstudianteUsuario(
         "Revisar preguntas frecuentes por capítulo y actualizar tu perfil"
     )
 
+    override fun obtenerRutasPermitidas(): List<String> =
+        listOf("inicio", "guia", "faq", "avances", "perfil")
+
     override fun puedeRegistrarAvances(): Boolean = true
 }
 
@@ -157,6 +163,9 @@ class ProfesorGuiaUsuario(
         "Publicar y actualizar preguntas frecuentes metodológicas",
         "Supervisar avances registrados por los funcionarios alumnos"
     )
+
+    override fun obtenerRutasPermitidas(): List<String> =
+        listOf("inicio", "faq", "avances", "perfil")
 
     override fun puedeEvaluarHitos(): Boolean = true
     override fun puedeGestionarFaqs(): Boolean = true
@@ -197,6 +206,9 @@ class CoordinadorUsuario(
         "Supervisar estados de avance y retroalimentación docente",
         "Mantener actualizado el banco oficial de FAQs ESUCAR"
     )
+
+    override fun obtenerRutasPermitidas(): List<String> =
+        listOf("inicio", "faq", "avances", "perfil")
 
     override fun puedeAdministrarHitos(): Boolean = true
     override fun puedeEvaluarHitos(): Boolean = true
@@ -239,6 +251,9 @@ class AdministradorUsuario(
         "Administrar hitos, avances y preguntas frecuentes",
         "Supervisar la sincronización con los microservicios Spring Boot"
     )
+
+    override fun obtenerRutasPermitidas(): List<String> =
+        listOf("inicio", "avances", "faq", "usuarios", "perfil")
 
     override fun puedeRegistrarAvances(): Boolean = true
     override fun puedeEvaluarHitos(): Boolean = true

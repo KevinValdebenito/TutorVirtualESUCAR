@@ -7,6 +7,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
@@ -31,6 +33,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -45,6 +48,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import cl.duoc.tutorvirtual.data.model.UsuarioSistema
 import cl.duoc.tutorvirtual.ui.components.ContenidoAdaptable
+import cl.duoc.tutorvirtual.ui.screens.AdminUsuariosScreen
 import cl.duoc.tutorvirtual.ui.screens.AvancesScreen
 import cl.duoc.tutorvirtual.ui.screens.FaqScreen
 import cl.duoc.tutorvirtual.ui.screens.GuiaMetodologicaScreen
@@ -61,7 +65,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Las barras son transparentes para que Compose dibuje el fondo y respete sus espacios.
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
@@ -81,13 +84,22 @@ private data class DestinoPrincipal(
     val icono: ImageVector
 )
 
-private val destinosPrincipales = listOf(
-    DestinoPrincipal("inicio", "Inicio", Icons.Default.Home),
-    DestinoPrincipal("guia", "Guía", Icons.AutoMirrored.Filled.List),
-    DestinoPrincipal("faq", "FAQ", Icons.Default.Info),
-    DestinoPrincipal("avances", "Avances", Icons.Default.CheckCircle),
-    DestinoPrincipal("perfil", "Perfil", Icons.Default.Person)
-)
+private fun construirDestinosPara(usuario: UsuarioSistema): List<DestinoPrincipal> {
+    val etiquetaHitos = if (usuario.puedeEvaluarHitos() || usuario.puedeAdministrarHitos()) {
+        "Hitos"
+    } else {
+        "Avances"
+    }
+    val catalogo = mapOf(
+        "inicio" to DestinoPrincipal("inicio", "Inicio", Icons.Default.Home),
+        "guia" to DestinoPrincipal("guia", "Guía", Icons.AutoMirrored.Filled.List),
+        "faq" to DestinoPrincipal("faq", "FAQ", Icons.Default.Info),
+        "avances" to DestinoPrincipal("avances", etiquetaHitos, Icons.Default.CheckCircle),
+        "usuarios" to DestinoPrincipal("usuarios", "Usuarios", Icons.Default.AdminPanelSettings),
+        "perfil" to DestinoPrincipal("perfil", "Perfil", Icons.Default.Person)
+    )
+    return usuario.obtenerRutasPermitidas().mapNotNull { catalogo[it] }
+}
 
 @Composable
 fun TutorVirtualApp() {
@@ -97,11 +109,14 @@ fun TutorVirtualApp() {
     )
     val usuarioActual by authViewModel.usuarioActual.collectAsState()
 
+    val claveSesion = usuarioActual?.let { "${it.id}:${it.rol.name}" }
+
     AnimatedContent(
-        targetState = usuarioActual,
+        targetState = claveSesion,
         label = "TransicionSesion"
-    ) { usuario ->
-        if (usuario == null) {
+    ) { sesion ->
+        val usuario = usuarioActual
+        if (sesion == null || usuario == null) {
             FlujoAutenticacion(authViewModel = authViewModel)
         } else {
             TutorVirtualAppPrincipal(
@@ -157,11 +172,15 @@ private fun TutorVirtualAppPrincipal(
     onCerrarSesion: () -> Unit
 ) {
     val navController = rememberNavController()
+    val destinosPermitidos = remember(usuario.rol) { construirDestinosPara(usuario) }
+    val rutasPermitidas = remember(destinosPermitidos) { destinosPermitidos.map { it.ruta }.toSet() }
+
     val pantallaActual by navController.currentBackStackEntryAsState()
     val ruta = pantallaActual?.destination?.route ?: "inicio"
-    val tituloPantalla = destinosPrincipales.firstOrNull { it.ruta == ruta }?.etiqueta ?: "Inicio"
+    val tituloPantalla = destinosPermitidos.firstOrNull { it.ruta == ruta }?.etiqueta ?: "Inicio"
 
     fun navegarA(destino: String) {
+        if (destino !in rutasPermitidas) return
         navController.navigate(destino) {
             popUpTo(navController.graph.findStartDestination().id) {
                 saveState = true
@@ -204,7 +223,7 @@ private fun TutorVirtualAppPrincipal(
         },
         bottomBar = {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                destinosPrincipales.forEach { destino ->
+                destinosPermitidos.forEach { destino ->
                     NavigationBarItem(
                         selected = ruta == destino.ruta,
                         onClick = { navegarA(destino.ruta) },
@@ -236,20 +255,49 @@ private fun TutorVirtualAppPrincipal(
             }
 
             composable("guia") {
-                ContenidoAdaptable {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(20.dp)
-                    ) {
-                        GuiaMetodologicaScreen()
+                if ("guia" in rutasPermitidas) {
+                    ContenidoAdaptable {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(20.dp)
+                        ) {
+                            GuiaMetodologicaScreen()
+                        }
                     }
+                } else {
+                    PantallaAccesoRestringido()
                 }
             }
 
-            composable("faq") { FaqScreen() }
-            composable("avances") { AvancesScreen() }
+            composable("faq") { FaqScreen(usuario = usuario) }
+            composable("avances") { AvancesScreen(usuario = usuario) }
+
+            composable("usuarios") {
+                if (usuario.puedeGestionarUsuarios()) {
+                    AdminUsuariosScreen(usuarioActual = usuario)
+                } else {
+                    PantallaAccesoRestringido()
+                }
+            }
+
             composable("perfil") { PerfilScreen() }
         }
+    }
+}
+
+@Composable
+private fun PantallaAccesoRestringido() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "Tu rol institucional no tiene acceso a esta sección.",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.error
+        )
     }
 }
