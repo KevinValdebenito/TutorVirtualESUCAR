@@ -3,6 +3,8 @@ package cl.duoc.tutorvirtual.ui.screens
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -20,6 +22,8 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -32,11 +36,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cl.duoc.tutorvirtual.R
+import cl.duoc.tutorvirtual.data.model.UsuarioSistema
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PantallaInicio(onNavigate: (String) -> Unit) {
+fun PantallaInicio(
+    usuario: UsuarioSistema,
+    onNavigate: (String) -> Unit
+) {
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -73,16 +83,83 @@ fun PantallaInicio(onNavigate: (String) -> Unit) {
                     Spacer(Modifier.height(16.dp))
 
                     Text(
-                        text = "Bienvenido al Tutor Virtual",
+                        text = usuario.obtenerMensajeBienvenida(),
                         color = MaterialTheme.colorScheme.onPrimary,
-                        style = MaterialTheme.typography.headlineSmall
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold
                     )
 
+                    Spacer(Modifier.height(6.dp))
+
                     Text(
-                        text = "Apoyo para Trabajo de Título I, II y III",
+                        text = usuario.resumenInstitucional(),
                         color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f),
-                        style = MaterialTheme.typography.bodyLarge
+                        style = MaterialTheme.typography.bodyMedium
                     )
+                }
+            }
+        }
+
+        // Tarjeta de privilegios polimórficos del rol activo
+        item {
+            Card(
+                modifier = Modifier
+                    .widthIn(max = 700.dp)
+                    .fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer
+                )
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.VerifiedUser,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "Privilegios del rol: ${usuario.rol.nombreVisible}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
+
+                    usuario.obtenerAccionesPrincipales().forEach { accion ->
+                        Text(
+                            text = "• $accion",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (usuario.puedeRegistrarAvances()) {
+                            AssistChip(onClick = { onNavigate("avances") }, label = { Text("Registrar avances") })
+                        }
+                        if (usuario.puedeEvaluarHitos()) {
+                            AssistChip(onClick = { onNavigate("avances") }, label = { Text("Evaluar hitos") })
+                        }
+                        if (usuario.puedeAdministrarHitos()) {
+                            AssistChip(onClick = { onNavigate("avances") }, label = { Text("Administrar hitos") })
+                        }
+                        if (usuario.puedeGestionarFaqs()) {
+                            AssistChip(onClick = { onNavigate("faq") }, label = { Text("Gestionar FAQs") })
+                        }
+                        if (usuario.puedeGestionarUsuarios()) {
+                            AssistChip(onClick = { onNavigate("perfil") }, label = { Text("Gestionar usuarios") })
+                        }
+                    }
                 }
             }
         }
@@ -93,7 +170,7 @@ fun PantallaInicio(onNavigate: (String) -> Unit) {
                 modifier = Modifier
                     .widthIn(max = 700.dp)
                     .fillMaxWidth()
-                    .padding(top = 8.dp),
+                    .padding(top = 4.dp),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground
             )
@@ -103,7 +180,7 @@ fun PantallaInicio(onNavigate: (String) -> Unit) {
             AccesoCard(
                 icono = Icons.AutoMirrored.Filled.List,
                 titulo = "Guía metodológica",
-                descripcion = "Revisa las etapas y orientaciones para tu trabajo de título.",
+                descripcion = "Revisa las etapas y referencias académicas Crossref para tu tesis.",
                 onClick = { onNavigate("guia") }
             )
         }
@@ -112,7 +189,7 @@ fun PantallaInicio(onNavigate: (String) -> Unit) {
             AccesoCard(
                 icono = Icons.Default.Info,
                 titulo = "Preguntas frecuentes",
-                descripcion = "Resuelve dudas de metodología, formato y entregas.",
+                descripcion = "Resuelve dudas de metodología, APA 7, formato y defensa ESUCAR.",
                 onClick = { onNavigate("faq") }
             )
         }
@@ -120,8 +197,8 @@ fun PantallaInicio(onNavigate: (String) -> Unit) {
         item {
             AccesoCard(
                 icono = Icons.Default.CheckCircle,
-                titulo = "Mis avances",
-                descripcion = "Registra avances, fechas y recordatorios de tus hitos.",
+                titulo = "Mis avances y hitos",
+                descripcion = "Seguimiento del Calendario Académico 2026, hitos y recordatorios.",
                 onClick = { onNavigate("avances") }
             )
         }
@@ -130,7 +207,7 @@ fun PantallaInicio(onNavigate: (String) -> Unit) {
             AccesoCard(
                 icono = Icons.Default.Person,
                 titulo = "Mi perfil",
-                descripcion = "Actualiza tus datos y tu fotografía de credencial.",
+                descripcion = "Actualiza tus datos institucionales y tu fotografía de credencial.",
                 onClick = { onNavigate("perfil") }
             )
         }
