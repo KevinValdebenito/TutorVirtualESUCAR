@@ -80,13 +80,17 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
 }
 
-// Cobertura JaCoCo enfocada en toda la lógica de negocio (dominio, modelos POO, DTOs, repositorios, ViewModels y utilidades)
+// Cobertura JaCoCo sobre toda la lógica de negocio, seguridad de sesión y política de navegación
+// (excluye pantallas @Composable y adaptadores de hardware SQLite/AndroidKeyStore que requieren emulador)
 val jacocoLogicIncludes = listOf(
     "cl/duoc/tutorvirtual/domain/**",
     "cl/duoc/tutorvirtual/util/**",
     "cl/duoc/tutorvirtual/data/model/**",
     "cl/duoc/tutorvirtual/data/remote/**",
     "cl/duoc/tutorvirtual/data/repository/**",
+    "cl/duoc/tutorvirtual/data/local/AesGcmTokenCrypto*",
+    "cl/duoc/tutorvirtual/data/local/SesionLocalDataSource*",
+    "cl/duoc/tutorvirtual/ui/navigation/**",
     "cl/duoc/tutorvirtual/ui/viewmodel/**"
 )
 

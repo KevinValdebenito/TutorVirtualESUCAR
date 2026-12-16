@@ -14,12 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.AdminPanelSettings
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -36,7 +30,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -48,6 +41,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import cl.duoc.tutorvirtual.data.model.UsuarioSistema
 import cl.duoc.tutorvirtual.ui.components.ContenidoAdaptable
+import cl.duoc.tutorvirtual.ui.navigation.NavegacionRoles
 import cl.duoc.tutorvirtual.ui.screens.AdminUsuariosScreen
 import cl.duoc.tutorvirtual.ui.screens.AvancesScreen
 import cl.duoc.tutorvirtual.ui.screens.FaqScreen
@@ -76,29 +70,6 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-}
-
-private data class DestinoPrincipal(
-    val ruta: String,
-    val etiqueta: String,
-    val icono: ImageVector
-)
-
-private fun construirDestinosPara(usuario: UsuarioSistema): List<DestinoPrincipal> {
-    val etiquetaHitos = if (usuario.puedeEvaluarHitos() || usuario.puedeAdministrarHitos()) {
-        "Hitos"
-    } else {
-        "Avances"
-    }
-    val catalogo = mapOf(
-        "inicio" to DestinoPrincipal("inicio", "Inicio", Icons.Default.Home),
-        "guia" to DestinoPrincipal("guia", "Guía", Icons.AutoMirrored.Filled.List),
-        "faq" to DestinoPrincipal("faq", "FAQ", Icons.Default.Info),
-        "avances" to DestinoPrincipal("avances", etiquetaHitos, Icons.Default.CheckCircle),
-        "usuarios" to DestinoPrincipal("usuarios", "Usuarios", Icons.Default.AdminPanelSettings),
-        "perfil" to DestinoPrincipal("perfil", "Perfil", Icons.Default.Person)
-    )
-    return usuario.obtenerRutasPermitidas().mapNotNull { catalogo[it] }
 }
 
 @Composable
@@ -167,20 +138,20 @@ private fun FlujoAutenticacion(authViewModel: AuthViewModel) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TutorVirtualAppPrincipal(
+internal fun TutorVirtualAppPrincipal(
     usuario: UsuarioSistema,
-    onCerrarSesion: () -> Unit
+    onCerrarSesion: () -> Unit,
+    rutaInicial: String = "inicio"
 ) {
     val navController = rememberNavController()
-    val destinosPermitidos = remember(usuario.rol) { construirDestinosPara(usuario) }
-    val rutasPermitidas = remember(destinosPermitidos) { destinosPermitidos.map { it.ruta }.toSet() }
+    val destinosPermitidos = remember(usuario.rol) { NavegacionRoles.construirDestinosPara(usuario) }
 
     val pantallaActual by navController.currentBackStackEntryAsState()
-    val ruta = pantallaActual?.destination?.route ?: "inicio"
-    val tituloPantalla = destinosPermitidos.firstOrNull { it.ruta == ruta }?.etiqueta ?: "Inicio"
+    val ruta = pantallaActual?.destination?.route ?: rutaInicial
+    val tituloPantalla = NavegacionRoles.etiquetaParaRuta(usuario, ruta)
 
     fun navegarA(destino: String) {
-        if (destino !in rutasPermitidas) return
+        if (!NavegacionRoles.puedeAccederARuta(usuario, destino)) return
         navController.navigate(destino) {
             popUpTo(navController.graph.findStartDestination().id) {
                 saveState = true
@@ -241,7 +212,7 @@ private fun TutorVirtualAppPrincipal(
     ) { padding ->
         NavHost(
             navController = navController,
-            startDestination = "inicio",
+            startDestination = rutaInicial,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
@@ -255,7 +226,7 @@ private fun TutorVirtualAppPrincipal(
             }
 
             composable("guia") {
-                if ("guia" in rutasPermitidas) {
+                if (NavegacionRoles.puedeAccederARuta(usuario, "guia")) {
                     ContenidoAdaptable {
                         Column(
                             modifier = Modifier
@@ -274,7 +245,7 @@ private fun TutorVirtualAppPrincipal(
             composable("avances") { AvancesScreen(usuario = usuario) }
 
             composable("usuarios") {
-                if (usuario.puedeGestionarUsuarios()) {
+                if (NavegacionRoles.puedeAccederARuta(usuario, "usuarios")) {
                     AdminUsuariosScreen(usuarioActual = usuario)
                 } else {
                     PantallaAccesoRestringido()
