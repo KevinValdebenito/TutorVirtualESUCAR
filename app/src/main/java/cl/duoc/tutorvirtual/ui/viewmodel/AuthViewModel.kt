@@ -50,6 +50,7 @@ data class RecoverUiState(
     val email: String = "",
     val rut: String = "",
     val codigoGeneradoDemo: String? = null,
+    val avisoModoEvaluacion: String? = null,
     val codigoIngresado: String = "",
     val nuevaPassword: String = "",
     val confirmarNuevaPassword: String = "",
@@ -314,6 +315,7 @@ class AuthViewModel(
                             cargando = false,
                             paso = 2,
                             codigoGeneradoDemo = res.datos.codigoTemporal,
+                            avisoModoEvaluacion = res.datos.avisoModoEvaluacion,
                             mensajeExito = res.datos.mensaje
                         )
                     }

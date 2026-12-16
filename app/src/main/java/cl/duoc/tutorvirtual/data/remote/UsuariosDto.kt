@@ -86,9 +86,9 @@ data class AuthResponseDto(
 
 data class RecoverResponseDto(
     val mensaje: String = "",
-    val email: String = "",
     val codigoTemporal: String? = null,
-    val expiraEn: String? = null
+    val expiraEn: String? = null,
+    val avisoModoEvaluacion: String? = null
 )
 
 data class ResetPasswordResponseDto(
