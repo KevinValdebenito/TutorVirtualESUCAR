@@ -1,6 +1,7 @@
 package cl.duoc.tutorvirtual.data.local
 
 import android.content.Context
+import android.content.SharedPreferences
 import cl.duoc.tutorvirtual.data.remote.BackendRetrofitFactory
 import cl.duoc.tutorvirtual.data.remote.UsuarioDto
 import com.google.gson.Gson
@@ -18,13 +19,20 @@ interface SesionDataSource {
     fun obtenerHostServidor(): String
 }
 
-class SesionLocalDataSource(context: Context) : SesionDataSource {
+class SesionLocalDataSource internal constructor(
+    private val prefs: SharedPreferences,
+    private val tokenCrypto: TokenCrypto = KeystoreTokenCrypto
+) : SesionDataSource {
 
-    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    constructor(context: Context) : this(
+        prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE),
+        tokenCrypto = KeystoreTokenCrypto
+    )
+
     private val gson = Gson()
 
     override fun guardarSesion(usuario: UsuarioDto, token: String) {
-        val tokenCifrado = if (token.isNotBlank()) KeystoreTokenCrypto.cifrar(token) else ""
+        val tokenCifrado = if (token.isNotBlank()) tokenCrypto.cifrar(token) else ""
         prefs.edit()
             .putString(KEY_USUARIO_JSON, gson.toJson(usuario))
             .putString(KEY_JWT_TOKEN_ENC, tokenCifrado)
@@ -45,7 +53,7 @@ class SesionLocalDataSource(context: Context) : SesionDataSource {
     override fun obtenerToken(): String? {
         val cifrado = prefs.getString(KEY_JWT_TOKEN_ENC, null) ?: return null
         if (cifrado.isBlank()) return null
-        return KeystoreTokenCrypto.descifrar(cifrado)
+        return tokenCrypto.descifrar(cifrado)
     }
 
     override fun limpiarSesion() {
@@ -67,10 +75,10 @@ class SesionLocalDataSource(context: Context) : SesionDataSource {
     }
 
     companion object {
-        private const val PREFS_NAME = "sesion_tutor_esucar"
-        private const val KEY_USUARIO_JSON = "usuario_activo_json"
-        private const val KEY_JWT_TOKEN_ENC = "jwt_token_encrypted"
-        private const val KEY_LEGACY_TOKEN = "jwt_token"
-        private const val KEY_BACKEND_HOST = "backend_host"
+        internal const val PREFS_NAME = "sesion_tutor_esucar"
+        internal const val KEY_USUARIO_JSON = "usuario_activo_json"
+        internal const val KEY_JWT_TOKEN_ENC = "jwt_token_encrypted"
+        internal const val KEY_LEGACY_TOKEN = "jwt_token"
+        internal const val KEY_BACKEND_HOST = "backend_host"
     }
 }
