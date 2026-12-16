@@ -54,8 +54,18 @@ class AuthRepositoryImpl(
 ) : AuthRepository {
 
     private val gson = Gson()
-    private val _usuarioActualFlow = MutableStateFlow(sesionDataSource.obtenerSesion()?.aDominio())
+    private val _usuarioActualFlow = MutableStateFlow(cargarSesionSegura())
     override val usuarioActualFlow: StateFlow<UsuarioSistema?> = _usuarioActualFlow.asStateFlow()
+
+    private fun cargarSesionSegura(): UsuarioSistema? {
+        val dto = sesionDataSource.obtenerSesion() ?: return null
+        return try {
+            dto.aDominio()
+        } catch (_: IllegalArgumentException) {
+            sesionDataSource.limpiarSesion()
+            null
+        }
+    }
 
     private fun api(): UsuariosApiService =
         apiProvider(sesionDataSource.obtenerHostServidor(), sesionDataSource::obtenerToken)

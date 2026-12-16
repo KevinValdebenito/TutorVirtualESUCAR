@@ -25,12 +25,17 @@ enum class RolUsuario(
     );
 
     companion object {
-        fun fromString(valor: String?): RolUsuario {
-            if (valor.isNullOrBlank()) return ESTUDIANTE
+        fun fromStringOrNull(valor: String?): RolUsuario? {
+            if (valor.isNullOrBlank()) return null
             return entries.firstOrNull {
                 it.name.equals(valor.trim(), ignoreCase = true) ||
                     it.nombreVisible.equals(valor.trim(), ignoreCase = true)
-            } ?: ESTUDIANTE
+            }
+        }
+
+        fun fromString(valor: String?): RolUsuario {
+            return fromStringOrNull(valor)
+                ?: throw IllegalArgumentException("Rol de usuario no reconocido: '${valor.orEmpty()}'.")
         }
     }
 }
