@@ -4,7 +4,11 @@ import android.content.Context
 import cl.duoc.tutorvirtual.data.local.FaqLocalDataSource
 import cl.duoc.tutorvirtual.data.local.HitoLocalDataSource
 import cl.duoc.tutorvirtual.data.local.PerfilLocalDataSource
+import cl.duoc.tutorvirtual.data.local.SesionDataSource
+import cl.duoc.tutorvirtual.data.local.SesionLocalDataSource
 import cl.duoc.tutorvirtual.data.local.TutorDbHelper
+import cl.duoc.tutorvirtual.data.repository.AuthRepository
+import cl.duoc.tutorvirtual.data.repository.AuthRepositoryImpl
 import cl.duoc.tutorvirtual.data.repository.FaqRepository
 import cl.duoc.tutorvirtual.data.repository.FaqRepositoryImpl
 import cl.duoc.tutorvirtual.data.repository.HitoRepository
@@ -16,12 +20,17 @@ interface AppContainer {
     val hitoRepository: HitoRepository
     val faqRepository: FaqRepository
     val perfilRepository: PerfilRepository
+    val authRepository: AuthRepository
 }
 
 class DefaultAppContainer(private val context: Context) : AppContainer {
 
     private val dbHelper: TutorDbHelper by lazy {
         TutorDbHelper(context)
+    }
+
+    private val sesionLocalDataSource: SesionDataSource by lazy {
+        SesionLocalDataSource(context)
     }
 
     private val hitoLocalDataSource: HitoLocalDataSource by lazy {
@@ -46,5 +55,9 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
 
     override val perfilRepository: PerfilRepository by lazy {
         PerfilRepositoryImpl(perfilLocalDataSource)
+    }
+
+    override val authRepository: AuthRepository by lazy {
+        AuthRepositoryImpl(sesionLocalDataSource, perfilRepository)
     }
 }
